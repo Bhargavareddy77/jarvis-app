@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>J.A.R.V.I.S. — Mobile AI Assistant</title>
+
+  <!-- PWA & Mobile App Meta Tags -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#040b16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="J.A.R.V.I.S." />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top HUD Bar -->
+    <header class="hud-header">
+      <div class="brand">
+        <span class="status-dot" id="statusDot"></span>
+        <div>
+          <h1>J.A.R.V.I.S.</h1>
+          <p class="subtitle" id="statusLabel">STANDBY · LOCAL CORE</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="installBtn" class="icon-btn hidden" title="Install App" aria-label="Install App">⬇</button>
+        <button id="muteBtn" class="icon-btn" title="Toggle Voice Output" aria-label="Toggle Voice Output">🔊</button>
+        <button id="tasksBtn" class="icon-btn" title="Tasks & Notes" aria-label="Tasks and Notes">☑</button>
+        <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+      </div>
+    </header>
+
+    <!-- Live Telemetry Strip -->
+    <div class="telemetry-strip">
+      <span id="clockChip">--:--</span>
+      <span id="batteryChip">PWR --%</span>
+      <span id="brainChip">MODE: BUILT-IN</span>
+    </div>
+
+    <!-- Arc Reactor Visualizer -->
+    <section class="reactor-stage" aria-label="Voice Assistant Orb">
+      <button id="orbButton" class="orb-trigger" aria-label="Tap to speak to JARVIS">
+        <canvas id="reactorCanvas" width="240" height="240"></canvas>
+        <span class="orb-hint" id="orbHint">TAP TO SPEAK</span>
+      </button>
+    </section>
+
+    <!-- Quick Action Chips -->
+    <section class="quick-chips" aria-label="Quick Commands">
+      <button class="chip" data-cmd="What is the weather today?">Weather</button>
+      <button class="chip" data-cmd="System diagnostics">Diagnostics</button>
+      <button class="chip" data-cmd="Show my tasks">My Tasks</button>
+      <button class="chip" data-cmd="Set a timer for 5 minutes">5m Timer</button>
+      <button class="chip" data-cmd="Tell me something interesting from Wikipedia">Fact</button>
+    </section>
+
+    <!-- Active Timers Bar -->
+    <div id="timersBar" class="timers-bar hidden"></div>
+
+    <!-- Conversation Log -->
+    <main id="chatLog" class="chat-log" aria-live="polite"></main>
+
+    <!-- Pending Camera Image Preview -->
+    <div id="imagePreviewBar" class="image-preview-bar hidden">
+      <img id="imagePreviewThumb" alt="Attached camera snapshot" />
+      <span>Image attached for Vision analysis</span>
+      <button id="clearImageBtn" class="text-btn" aria-label="Remove image">✕</button>
+    </div>
+
+    <!-- Bottom Input Dock -->
+    <footer class="input-dock">
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" />
+      <button id="cameraBtn" class="dock-btn" title="Camera / Vision" aria-label="Take or upload a photo">📷</button>
+      <input
+        type="text"
+        id="textInput"
+        placeholder="Ask J.A.R.V.I.S. or tap the orb..."
+        autocomplete="off"
+        enterkeyhint="send"
+      />
+      <button id="sendBtn" class="dock-btn send-btn" title="Send" aria-label="Send message">➤</button>
+    </footer>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settingsTitle">J.A.R.V.I.S. Configuration</h2>
+        <button class="icon-btn close-modal" data-close="settingsModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>Your Name / Title</span>
+          <input type="text" id="userNameInput" placeholder="Sir / Ma'am / Your Name" />
+        </label>
+
+        <label class="field">
+          <span>AI Brain Provider (Free Tiers Supported)</span>
+          <select id="providerSelect">
+            <option value="builtin">Built-in Offline & Free Web Tools (No Key)</option>
+            <option value="gemini">Google Gemini API (Free Tier - AI Studio)</option>
+            <option value="groq">Groq API (Free Tier - Fast Llama/OSS)</option>
+            <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+          </select>
+        </label>
+
+        <div id="apiKeyGroup" class="field hidden">
+          <span>API Key (Stored Locally on This Device Only)</span>
+          <input type="password" id="apiKeyInput" placeholder="Paste your free API key..." autocomplete="off" />
+          <small id="apiKeyHelp" class="hint-text"></small>
+        </div>
+
+        <div id="modelGroup" class="field hidden">
+          <span>Model ID</span>
+          <input type="text" id="modelInput" placeholder="gemini-3.8-flash" />
+        </div>
+
+        <div id="customUrlGroup" class="field hidden">
+          <span>Custom Chat Completions URL</span>
+          <input type="url" id="customUrlInput" placeholder="https://openrouter.ai/api/v1/chat/completions" />
+        </div>
+
+        <label class="field">
+          <span>Voice Selection</span>
+          <select id="voiceSelect"></select>
+        </label>
+
+        <label class="toggle-field">
+          <span>Continuous Listening (Hands-Free Mode)</span>
+          <input type="checkbox" id="continuousToggle" />
+        </label>
+
+        <label class="toggle-field">
+          <span>Require Wake Word ("Jarvis") in Hands-Free Mode</span>
+          <input type="checkbox" id="wakeWordToggle" />
+        </label>
+
+        <div class="modal-actions">
+          <button id="clearChatBtn" class="secondary-btn">Clear Chat</button>
+          <button id="saveSettingsBtn" class="primary-btn">Save Config</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tasks & Notes Modal -->
+  <div id="tasksModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="tasksTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="tasksTitle">Tasks & Memory Bank</h2>
+        <button class="icon-btn close-modal" data-close="tasksModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="task-add-row">
+          <input type="text" id="newTaskInput" placeholder="Add a reminder or task..." />
+          <button id="addTaskBtn" class="primary-btn">Add</button>
+        </div>
+        <ul id="taskList" class="task-list"></ul>
+        <p class="hint-text">Tip: You can also say "Add buy groceries to my tasks" or "Remember my wifi code is 1234".</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
